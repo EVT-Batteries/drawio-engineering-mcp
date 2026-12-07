@@ -27,7 +27,7 @@
 the ability to create, view, and analyze engineering diagrams in
 [draw.io](https://app.diagrams.net). It extends the
 [official draw.io MCP](https://github.com/jgraph/drawio-mcp) (`@drawio/mcp`)
-with 10 tools and **269 drag-and-drop engineering symbols** across RF,
+with 12 tools and **269 drag-and-drop engineering symbols** across RF,
 PCB, EMC, wireless, electrical, and general engineering.
 
 Where the upstream MCP gives you a diagram editor, this one gives you a
@@ -39,7 +39,7 @@ structured JSON input.
 **What it does well:**
 
 - **AI-native via MCP.** First-class [Model Context Protocol](https://modelcontextprotocol.io)
-  server with **10 tools** wired into the draw.io browser app.
+  server with **12 tools** wired into the draw.io browser app.
 - **269 engineering stencils.** RF blocks, amplifiers, filters,
   antennas, PCB stackup vias, EMC test equipment, wireless protocol
   badges, connectors, power ICs. All auto-loaded into the draw.io sidebar.
@@ -118,7 +118,7 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 
 ## Tools
 
-10 MCP tools across 3 categories. Full reference in [`docs/tools.md`](docs/tools.md).
+12 MCP tools across 4 categories. Full reference in [`docs/tools.md`](docs/tools.md).
 
 ### Viewer / editor
 
@@ -142,7 +142,7 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 
 | Tool                       | Purpose                                                              | Key arguments                |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
-| `read_drawio`              | Parse `.drawio` files into structured JSON (shapes, edges, styles)   | `file_path`                  |
+| `read_drawio`              | Parse `.drawio` files (multi-page, compressed) into structured JSON (shapes, edges, styles, plain-text labels) | `file_path`, `page` |
 | `export_drawio`            | Render a diagram to PNG / SVG / PDF with the draw.io desktop CLI     | `file_path` or `content`, `format` |
 
 `export_drawio` needs [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases)
@@ -152,6 +152,16 @@ or `%LOCALAPPDATA%\Programs\draw.io\draw.io.exe`, macOS
 `/Applications/draw.io.app`, Linux `drawio` on `PATH`, `/opt/drawio`, snap).
 Without it, SVG falls back to an unrendered placeholder (`rendered: false`)
 and PNG to `puppeteer-core` if installed. See [docs/tools.md](docs/tools.md#export_drawio).
+
+### File editing
+
+Change `.drawio` files on disk without a browser. Both tools validate the
+diagram's structure first and write nothing when it would be broken.
+
+| Tool                       | Purpose                                                              | Key arguments                |
+| -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
+| `write_drawio`             | Write a complete diagram to a new (or, with `overwrite`, existing) file | `file_path`, `content`    |
+| `edit_drawio`              | Add, update or delete cells in place; every other byte of the file is kept | `file_path`, `operations` |
 
 ---
 

@@ -132,5 +132,5 @@ for full bundle definitions.
   description, not free text. An LLM produces the JSON; the generator
   produces the diagram. Keeps the layout logic deterministic.
 - **Built on `@drawio/mcp`.** Upstream provides the editor MCP basics;
-  this fork adds the 10 engineering-specific tools and the 269-symbol
+  this fork adds the 12 engineering-specific tools and the 269-symbol
   stencil set on top.

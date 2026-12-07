@@ -17,9 +17,11 @@ import { createPcbStackupTool } from "./tools/create-pcb-stackup.js";
 import { markupSchematicTool } from "./tools/markup-schematic.js";
 import { readDrawioTool } from "./tools/read-drawio.js";
 import { exportDrawioTool } from "./tools/export-drawio.js";
+import { writeDrawioTool } from "./tools/write-drawio.js";
+import { editDrawioTool } from "./tools/edit-drawio.js";
 
 // All registered tools
-const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, exportDrawioTool];
+const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, exportDrawioTool, writeDrawioTool, editDrawioTool];
 
 // Build a lookup map: tool name -> tool definition
 const toolMap = new Map(allTools.map((t) => [t.name, t]));
@@ -67,6 +69,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const result = tool.read(args);
       return {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      };
+    }
+
+    // Writer tools: change diagram files on disk; ok: false marks a refusal
+    if (tool.isWriter) {
+      const result = tool.write(args);
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        ...(result?.ok === false ? { isError: true } : {}),
       };
     }
 

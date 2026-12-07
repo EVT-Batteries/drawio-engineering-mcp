@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `write_drawio`: write a complete diagram to a `.drawio` file without a
+  browser, after validating its structure; no overwrite unless asked, backup,
+  atomic replace.
+- `edit_drawio`: add, update, delete or bulk-insert cells of an existing
+  file in place, keeping every other byte; all-or-nothing, validated, backed
+  up, `dry_run`, concurrent-change check (`base_sha256`), multi-page and
+  compressed pages.
+- `src/core/drawio-file.js`: shared `.drawio` handling: pages, page
+  (de)compression, cells with their source offsets (so a tool can change one
+  cell and keep every other byte), structural validation, serialization.
+
 ### Changed
 - **`export_drawio` renders through the draw.io desktop CLI.** PNG, SVG
   and PDF are drawn by `draw.io --export`, so an agent can look at the
@@ -22,6 +34,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `puppeteer` or `placeholder`), `cli_path`, `page_index` and `bytes`.
   Without the CLI, SVG still falls back to the unrendered placeholder
   (`rendered: false`) and PNG to `puppeteer-core`; PDF needs the CLI.
+- `read_drawio` reads multi-page files (`page`: name or 0-based index;
+  default all pages, returned as `pages`) and compressed pages instead of
+  failing or returning `raw_content`. It reports `sha256` and `page_names`,
+  a plain-text `text` for HTML labels, `<UserObject>` cells with their
+  `properties`, and (option `include_context`) each cell's `layer` /
+  `container` and an edge's `source_label` / `target_label`. Root and layer
+  cells are found by structure, not by the ids `0` / `1`.
+
+### Fixed
+- `read_drawio` reports an edge end that is not attached to a cell as
+  `source_point` / `target_point`, and defaults omitted `x` / `y` to 0.
 
 ## [1.1.0]: 2026-05-13
 

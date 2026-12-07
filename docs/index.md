@@ -10,7 +10,7 @@
 A Node.js MCP server that gives an AI agent the ability to create, view,
 and analyze engineering diagrams in [draw.io](https://app.diagrams.net).
 Extends the [official draw.io MCP](https://github.com/jgraph/drawio-mcp)
-with **10 tools** and **269 drag-and-drop engineering symbols** across
+with **12 tools** and **269 drag-and-drop engineering symbols** across
 RF, PCB, EMC, wireless, electrical, and general engineering.
 
 ## Install
