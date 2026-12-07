@@ -16,6 +16,8 @@ import { createPcbStackupTool } from "../src/tools/create-pcb-stackup.js";
 import { markupSchematicTool } from "../src/tools/markup-schematic.js";
 import { readDrawioTool } from "../src/tools/read-drawio.js";
 import { exportDrawioTool } from "../src/tools/export-drawio.js";
+import { writeDrawioTool } from "../src/tools/write-drawio.js";
+import { editDrawioTool } from "../src/tools/edit-drawio.js";
 
 const allTools = [
   openXmlTool,
@@ -28,10 +30,12 @@ const allTools = [
   markupSchematicTool,
   readDrawioTool,
   exportDrawioTool,
+  writeDrawioTool,
+  editDrawioTool,
 ];
 
-test("all 10 tools are importable", () => {
-  assert.equal(allTools.length, 10);
+test("all 12 tools are importable", () => {
+  assert.equal(allTools.length, 12);
 });
 
 test("every tool exposes name / description / inputSchema and a dispatch path", () => {
@@ -51,9 +55,10 @@ test("every tool exposes name / description / inputSchema and a dispatch path", 
       typeof tool.generate === "function" ||
       typeof tool.read === "function" ||
       typeof tool.export === "function" ||
+      typeof tool.write === "function" ||
       typeof tool.type === "string"
     );
-    assert.ok(hasDispatch, `${tool.name} has no dispatch path (generate/read/export/type)`);
+    assert.ok(hasDispatch, `${tool.name} has no dispatch path (generate/read/export/write/type)`);
   }
 });
 
