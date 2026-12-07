@@ -1,6 +1,6 @@
 # Tools
 
-`drawio-engineering-mcp` exposes 10 MCP tools. Tools are registered
+`drawio-engineering-mcp` exposes 12 MCP tools. Tools are registered
 under the `drawio-engineering` namespace when the server is loaded by an
 MCP client. Tool source lives in
 [`src/tools/`](https://github.com/RFingAdam/drawio-engineering-mcp/tree/main/src/tools).
@@ -19,6 +19,8 @@ MCP client. Tool source lives in
 | [`markup_schematic`](#markup_schematic)             | Generator       | Annotate schematic screenshots                     |
 | [`read_drawio`](#read_drawio)                       | Analysis        | Parse `.drawio` to structured JSON                 |
 | [`export_drawio`](#export_drawio)                   | Analysis        | Export to SVG / PNG                                |
+| [`write_drawio`](#write_drawio)                     | File editing    | Write a complete diagram to a `.drawio` file       |
+| [`edit_drawio`](#edit_drawio)                       | File editing    | Change cells of a `.drawio` file in place          |
 
 ---
 
@@ -176,6 +178,76 @@ Export a `.drawio` file to SVG (or PNG with puppeteer installed).
 | `file_path` | string | n/a | Path to `.drawio` file               |
 | `format`    | string | `"svg"` | `"svg"` or `"png"`                   |
 | `output`    | string | input.{ext} | Output path                      |
+
+---
+
+## `write_drawio`
+
+Write a complete diagram to a `.drawio` file. A bare `<mxGraphModel>` is
+wrapped in an `<mxfile>` with one page; a full `<mxfile>` is written as given.
+The structure is validated first (unique ids, every parent exists, one root
+and at least one layer, edge ends attached or given as points, escaped
+attributes); with any error nothing is written. An existing file is replaced
+only with `overwrite: true`, after a backup. The write is atomic (temporary
+file, then rename).
+
+**Arguments**
+
+| Name          | Type    | Default  | Description                                                    |
+| ------------- | ------- | -------- | -------------------------------------------------------------- |
+| `file_path`   | string  | n/a      | Absolute path; parent folders are created                       |
+| `content`     | string  | n/a      | `<mxGraphModel>` or `<mxfile>` XML                              |
+| `page_name`   | string  | `Page-1` | Page name when `content` is a bare `<mxGraphModel>`             |
+| `overwrite`   | boolean | `false`  | Replace an existing file                                        |
+| `base_sha256` | string  | none     | With `overwrite`: fail if the file changed since it was read    |
+| `dry_run`     | boolean | `false`  | Validate only                                                   |
+
+**Returns** `{ok, written, file_path, created, backup_path, sha256, pages, errors}`.
+`ok: false` (an MCP error result) carries `error` and, for structure errors,
+`errors: [{rule, page, id, label, message}]`.
+
+---
+
+## `edit_drawio`
+
+Change cells of an existing `.drawio` file in place. Only the edited cells'
+lines change; attribute order, indentation, line endings (LF / CRLF) and the
+`mxfile` / `diagram` / `mxGraphModel` envelope are kept, so a diff shows only
+the edit. Operations are applied in order and are all-or-nothing. The edited
+page is validated; an edit that introduces a structure error writes nothing
+(errors already in the file don't block an edit). A compressed page is written
+back compressed unless `decompress: true`. The file is backed up before
+writing (`DRAWIO_BACKUP_DIR`, default a folder in the system temp directory).
+
+**Arguments**
+
+| Name          | Type             | Default | Description                                                  |
+| ------------- | ---------------- | ------- | ------------------------------------------------------------ |
+| `file_path`   | string           | n/a     | Absolute path of the file                                    |
+| `page`        | string \| number | n/a     | Page name or 0-based index; required for multi-page files    |
+| `operations`  | object[]         | n/a     | See below                                                    |
+| `base_sha256` | string           | none    | `sha256` from `read_drawio`; fail if the file changed since  |
+| `dry_run`     | boolean          | `false` | Apply and report without writing                             |
+| `decompress`  | boolean          | `false` | Write a compressed page back uncompressed                    |
+
+**Operations**
+
+| `op`         | Fields                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| `add_vertex` | `id?`, `parent?` (default: first layer), `value`, `style` (string or object), `geometry {x, y, width, height}`, `properties?` (makes a `<UserObject>`), `html?` |
+| `add_edge`   | `id?`, `parent?`, `value?`, `style`, `source` or `source_point [x, y]`, `target` or `target_point`, `points [[x, y], ...]` |
+| `insert_xml` | `xml`: one or more `<mxCell>` / `<UserObject>` elements with ids (bulk insert)                  |
+| `update`     | `id`; any of `value`, `style` (object merges, `null` removes a key; string replaces; `replace_style: true` replaces with the object), `geometry` (merges), `parent`, `source` / `target` (`null` detaches), `source_point` / `target_point` (`null` removes), `points` (`null` removes), `properties` (UserObject cells) |
+| `delete`     | `id`, `cascade_edges?` (delete attached edges), `cascade_children?` (delete child cells). Without them a referenced cell is not deleted. An edge's label cells always go with it. |
+
+`value` is plain text: for `html=1` cells it is escaped as HTML (`&`, `<`,
+`>`, newlines as `<br>`) unless `html: true` passes HTML through. Ids of
+added cells are generated when not given; a given id that exists fails.
+
+**Returns** `{ok, written, file_path, backup_path, sha256_before, sha256, page,
+results: [{index, op, status, ids}], added, changed: [{id, before, after}],
+removed, remaining_errors}`. A failed operation returns `ok: false` with the
+failing operation's `reason`; nothing is written.
 
 ---
 

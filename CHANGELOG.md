@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `write_drawio`: write a complete diagram to a `.drawio` file without a
+  browser, after validating its structure; no overwrite unless asked, backup,
+  atomic replace.
+- `edit_drawio`: add, update, delete or bulk-insert cells of an existing
+  file in place, keeping every other byte; all-or-nothing, validated, backed
+  up, `dry_run`, concurrent-change check (`base_sha256`), multi-page and
+  compressed pages.
 - `src/core/drawio-file.js`: shared `.drawio` handling: pages, page
   (de)compression, cells with their source offsets (so a tool can change one
   cell and keep every other byte), structural validation, serialization.
