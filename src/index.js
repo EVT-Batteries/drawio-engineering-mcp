@@ -17,9 +17,10 @@ import { createPcbStackupTool } from "./tools/create-pcb-stackup.js";
 import { markupSchematicTool } from "./tools/markup-schematic.js";
 import { readDrawioTool } from "./tools/read-drawio.js";
 import { exportDrawioTool } from "./tools/export-drawio.js";
+import { checkDrawioTool } from "./tools/check-drawio.js";
 
 // All registered tools
-const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, exportDrawioTool];
+const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, checkDrawioTool, exportDrawioTool];
 
 // Build a lookup map: tool name -> tool definition
 const toolMap = new Map(allTools.map((t) => [t.name, t]));

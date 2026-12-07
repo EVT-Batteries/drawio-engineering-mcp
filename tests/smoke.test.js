@@ -15,6 +15,7 @@ import { createEmcTestSetupTool } from "../src/tools/create-emc-test-setup.js";
 import { createPcbStackupTool } from "../src/tools/create-pcb-stackup.js";
 import { markupSchematicTool } from "../src/tools/markup-schematic.js";
 import { readDrawioTool } from "../src/tools/read-drawio.js";
+import { checkDrawioTool } from "../src/tools/check-drawio.js";
 import { exportDrawioTool } from "../src/tools/export-drawio.js";
 
 const allTools = [
@@ -27,11 +28,12 @@ const allTools = [
   createPcbStackupTool,
   markupSchematicTool,
   readDrawioTool,
+  checkDrawioTool,
   exportDrawioTool,
 ];
 
-test("all 10 tools are importable", () => {
-  assert.equal(allTools.length, 10);
+test("all 11 tools are importable", () => {
+  assert.equal(allTools.length, 11);
 });
 
 test("every tool exposes name / description / inputSchema and a dispatch path", () => {

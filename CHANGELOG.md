@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `src/core/drawio-file.js`: shared `.drawio` handling: pages, page
   (de)compression, cells with their source offsets (so a tool can change one
   cell and keep every other byte), structural validation, serialization.
+- `check_drawio`: read-only check of a diagram (`file_path` or `content`)
+  for agents after writing or editing it. Structure errors always (ids,
+  parents, root / layers, edge ends, escaping, comments; unparseable XML
+  as `parse_error`); opt-in warnings `single_page`, `orthogonal_edges`,
+  `line_jumps`, `report_crossings`, `colour_rules` (stroke colour / width
+  of cells matched by label, end label, style or id) and `geometry`
+  (overlapping vertices, edges through vertices they don't connect). Each
+  issue gives rule, page, cell id and plain-text label; `clean` is true
+  without errors and warnings.
+- `src/core/geometry.js`: absolute vertex bounds (containers, ports,
+  rotation), approximate edge polylines (axis-aligned for orthogonal
+  edges), segment crossing and segment-through-box tests.
 
 ### Changed
 - `read_drawio` reads multi-page files (`page`: name or 0-based index;
