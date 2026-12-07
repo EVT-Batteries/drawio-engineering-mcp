@@ -18,7 +18,7 @@ MCP client. Tool source lives in
 | [`create_pcb_stackup`](#create_pcb_stackup)         | Generator       | PCB cross-section stackup                          |
 | [`markup_schematic`](#markup_schematic)             | Generator       | Annotate schematic screenshots                     |
 | [`read_drawio`](#read_drawio)                       | Analysis        | Parse `.drawio` to structured JSON                 |
-| [`export_drawio`](#export_drawio)                   | Analysis        | Export to SVG / PNG                                |
+| [`export_drawio`](#export_drawio)                   | Analysis        | Render to PNG / SVG / PDF                          |
 
 ---
 
@@ -155,15 +155,69 @@ Parse a `.drawio` file into structured JSON (shapes, edges, styles).
 
 ## `export_drawio`
 
-Export a `.drawio` file to SVG (or PNG with puppeteer installed).
+Render a diagram to a PNG, SVG or PDF file through the draw.io desktop
+command-line exporter (`draw.io --export`), so an agent can open the image
+and check the drawing without a manual step. Give exactly one of
+`file_path` and `content`.
 
 **Arguments**
 
-| Name        | Type   | Default | Description                          |
-| ----------- | ------ | ------- | ------------------------------------ |
-| `file_path` | string | n/a | Path to `.drawio` file               |
-| `format`    | string | `"svg"` | `"svg"` or `"png"`                   |
-| `output`    | string | input.{ext} | Output path                      |
+| Name          | Type    | Default | Description |
+| ------------- | ------- | ------- | ----------- |
+| `file_path`   | string  | n/a     | Existing `.drawio` / `.xml` file. Give this or `content`. |
+| `content`     | string  | n/a     | Diagram XML: a bare `<mxGraphModel>` (wrapped as a one-page file) or a full `<mxfile>`. Give this or `file_path`. |
+| `format`      | string  | `"png"` | `"png"`, `"svg"` or `"pdf"` |
+| `output_path` | string  | temp file | Output file. Default: a new file in the system temp directory. Parent directories are created; an existing file is overwritten only after a successful export. Its extension must match `format`. |
+| `page_index`  | integer | first page | **0-based** page to export. The tool converts it to the CLI's `--page-index`, which is 1-based since draw.io v27.0.2 (0-based before; the tool checks the CLI version). Out-of-range values are rejected. |
+| `scale`       | number  | n/a     | Scale factor (`--scale`), e.g. `2` for a sharper PNG |
+| `border`      | integer | `10`    | Border around the diagram in pixels (`--border`) |
+| `width`       | integer | n/a     | Fit into this width, keeping the aspect ratio (`--width`) |
+| `height`      | integer | n/a     | Fit into this height, keeping the aspect ratio (`--height`) |
+| `transparent` | boolean | n/a     | Transparent background, png and svg only (`--transparent`) |
+| `crop`        | boolean | n/a     | Crop the PDF to the diagram (`--crop`), pdf only |
+
+Only the options you give are passed to the CLI (plus `--border 10` by default).
+
+**Result**
+
+```json
+{
+  "file_path": "/tmp/drawio-export-1733560000000-1a2b3c4d.png",
+  "format": "png",
+  "rendered": true,
+  "renderer": "drawio-cli",
+  "cli_path": "/usr/bin/drawio",
+  "page_index": 1,
+  "bytes": 11476
+}
+```
+
+`renderer` is `"drawio-cli"`, `"puppeteer"` or `"placeholder"`; `cli_path`
+appears with the CLI, `page_index` when given, and `note` with the placeholder.
+
+**draw.io desktop CLI**
+
+Install [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases).
+The tool looks for the executable in this order:
+
+1. `DRAWIO_CLI` environment variable (an error if it points to a missing file).
+2. Windows: `%ProgramFiles%\draw.io\draw.io.exe`, `%LOCALAPPDATA%\Programs\draw.io\draw.io.exe`, then `draw.io.exe` / `drawio.exe` on `PATH`.
+3. macOS: `/Applications/draw.io.app/Contents/MacOS/draw.io`, `~/Applications/…`, then `PATH`.
+4. Linux: `drawio` / `draw.io` on `PATH`, `/opt/drawio/drawio`, `/usr/bin/drawio`, `/usr/local/bin/drawio`, `/snap/bin/drawio`.
+
+The CLI runs without a shell and times out after 120 s
+(`DRAWIO_CLI_TIMEOUT_MS` overrides). On a Linux server without a display,
+run the MCP server under `xvfb-run`; as root, or with `DRAWIO_NO_SANDBOX=1`,
+the tool adds `--no-sandbox`.
+
+**Without the CLI**
+
+- `svg`: writes the old placeholder SVG that embeds the XML but doesn't
+  draw it (`rendered: false`, `renderer: "placeholder"`, with a `note`).
+- `png`: screenshots the draw.io web viewer through `puppeteer-core` if it
+  is installed (`renderer: "puppeteer"`; `width` / `height` set the
+  viewport, default 800 × 600), otherwise an error naming both options.
+- `pdf`: an error.
 
 ---
 

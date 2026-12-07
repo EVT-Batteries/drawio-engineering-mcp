@@ -33,8 +33,9 @@ of [eng-mcp-suite](https://github.com/RFingAdam/eng-mcp-suite).
 The server is pure Node.js. It assembles mxGraphModel XML in memory,
 pako-deflates and base64-encodes it into a draw.io URL hash, then opens
 the resulting URL in the user's default browser. No headless browser is
-required at runtime: only at export time, where puppeteer is optional
-for PNG output.
+required at runtime. `export_drawio` renders through the draw.io
+desktop CLI when it is installed (puppeteer is an optional fallback for
+PNG output).
 
 ## Source layout
 
@@ -45,6 +46,7 @@ drawio-engineering-mcp/
 │   ├── core/
 │   │   ├── compression.js             ← pako deflate + base64 URL
 │   │   ├── browser.js                 ← cross-platform browser opener
+│   │   ├── drawio-cli.js              ← find + run the draw.io desktop CLI exporter
 │   │   └── xml-builder.js             ← fluent mxGraphModel XML builder
 │   ├── tools/
 │   │   ├── open-xml.js                ← open_drawio_xml
