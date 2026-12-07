@@ -1,6 +1,6 @@
 # Tools
 
-`drawio-engineering-mcp` exposes 12 MCP tools. Tools are registered
+`drawio-engineering-mcp` exposes 13 MCP tools. Tools are registered
 under the `drawio-engineering` namespace when the server is loaded by an
 MCP client. Tool source lives in
 [`src/tools/`](https://github.com/RFingAdam/drawio-engineering-mcp/tree/main/src/tools).
@@ -18,6 +18,7 @@ MCP client. Tool source lives in
 | [`create_pcb_stackup`](#create_pcb_stackup)         | Generator       | PCB cross-section stackup                          |
 | [`markup_schematic`](#markup_schematic)             | Generator       | Annotate schematic screenshots                     |
 | [`read_drawio`](#read_drawio)                       | Analysis        | Parse `.drawio` to structured JSON                 |
+| [`check_drawio`](#check_drawio)                     | Analysis        | Check `.drawio` against structure / drawing rules  |
 | [`export_drawio`](#export_drawio)                   | Analysis        | Render to PNG / SVG / PDF                          |
 | [`write_drawio`](#write_drawio)                     | File editing    | Write a complete diagram to a `.drawio` file       |
 | [`edit_drawio`](#edit_drawio)                       | File editing    | Change cells of a `.drawio` file in place          |
@@ -164,6 +165,86 @@ cells are found by structure, so any cell ids work.
 | `edges`      | `Edge[]`   | `source` / `target` (or `source_point` / `target_point` for a free end), `points`, `style`, `source_label` / `target_label` |
 | `layers`     | `Layer[]`  | Layer cells                                                                 |
 | `pages`      | `Page[]`   | Instead of the fields above when several pages are returned: per page `index`, `name`, `compressed`, `summary`, `shapes`, `edges`, `layers` |
+
+---
+
+## `check_drawio`
+
+Check a diagram against structure rules and opt-in drawing rules without
+changing it, e.g. after writing or editing it. Structure checks always run
+and report errors: duplicate or missing ids, missing parents, no root or
+layer, dangling or missing edge ends, unescaped `&` / `<` in attributes,
+`--` in XML comments. XML that cannot be parsed is reported as one
+`parse_error` instead of failing the call. Drawing rules are off unless
+given and report warnings. Nothing project-specific is built in: colour
+rules come only from the arguments.
+
+**Arguments**
+
+| Name               | Type              | Default   | Description                                                            |
+| ------------------ | ----------------- | --------- | ---------------------------------------------------------------------- |
+| `file_path`        | string            | n/a       | Path to `.drawio` / `.xml` file (or `content`; give exactly one)        |
+| `content`          | string            | n/a       | Diagram XML: `<mxfile>` or a bare `<mxGraphModel>`                     |
+| `page`             | string \| number  | all pages | Page name or 0-based index                                             |
+| `single_page`      | boolean           | `false`   | Warn when the file holds more than one page                            |
+| `orthogonal_edges` | boolean           | `false`   | Warn on every edge without `edgeStyle=orthogonalEdgeStyle`             |
+| `line_jumps`       | boolean           | `false`   | Warn on every edge without a `jumpStyle` (or with `jumpStyle=none`)    |
+| `report_crossings` | boolean           | `false`   | Warn once per pair of crossing edges where neither has a `jumpStyle`   |
+| `colour_rules`     | `ColourRule[]`    | none      | Stroke colour / width rules for matching cells (below)                 |
+| `geometry`         | boolean           | `false`   | Warn on overlapping sibling vertices and on edges through vertices they don't connect |
+
+A `ColourRule` is `{name?, match, stroke_color?, stroke_width?, applies_to?}`
+(at least one of `stroke_color` / `stroke_width`):
+
+| Field                  | Description                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `match.label`          | Regex on the cell's plain-text label                                              |
+| `match.endpoint_label` | Regex on the plain-text label of an edge's source or target (edges only)          |
+| `match.style`          | `{key: regex}` on style values; the key must be present (a bare key has value `""`) |
+| `match.id`             | Regex on the cell id                                                              |
+| `stroke_color`         | Allowed `strokeColor` values, case-insensitive; `"default"` allows a missing one  |
+| `stroke_width`         | `[min, max]` for `strokeWidth` (missing = 1); `null` for an open bound            |
+| `applies_to`           | `"edges"` (default), `"vertices"` or `"all"`                                      |
+
+A cell matches when every given matcher matches. Regexes are JavaScript
+regular expressions; write `"/CAN.?H/i"` for flags. An invalid rule fails
+the call.
+
+Edge routes for `report_crossings` and `geometry` are approximate: an end
+attached to a shape starts at the shape's centre (or its `exitX` / `exitY`
+/ `entryX` / `entryY` point), and waypoints are joined by straight lines.
+Orthogonal edges are approximated with axis-aligned segments (an L between
+points that are not aligned, a Z between two ends without waypoints), which
+is close to but not always what draw.io draws. Warnings on such routes say
+`(approximate route)`. Crossings inside an end shape, ends touching another
+edge (T-junctions) and edges running along each other don't count. Edges
+whose ends can't be placed (attached to another edge, missing geometry) are
+skipped and counted in `summary.edges_unresolved`.
+
+`geometry` compares vertices with the same parent (by their drawn box,
+including `rotation`); a box strictly inside a sibling's box (a frame drawn
+behind shapes) is not an overlap, two identical boxes are. For edges, the
+end shapes, their containers and children, the edge's own containers,
+boxes enclosing an end, groups and edge labels are ignored; boxes are
+shrunk by 1 px so a route along a border doesn't count, and a container is
+reported instead of each of its children the route also crosses.
+
+**Returns**
+
+| Field       | Type      | Description                                                                 |
+| ----------- | --------- | --------------------------------------------------------------------------- |
+| `file_path` | string    | As given (absent for `content`)                                             |
+| `sha256`    | string    | Hash of the text checked (`null` on a parse error)                          |
+| `clean`     | boolean   | No errors and no warnings                                                   |
+| `errors`    | `Issue[]` | Structure errors and `parse_error`                                          |
+| `warnings`  | `Issue[]` | Drawing-rule warnings                                                       |
+| `summary`   | object    | `errors`, `warnings`, `pages_checked`; with `geometry` / `report_crossings` also `edges_resolved`, `edges_unresolved`, `edges_approximated` (and `crossings`); with `colour_rules` per rule `{name, matched, failed}` (a rule matching nothing may have a wrong matcher) |
+
+Each `Issue` is `{severity, rule, page, id, label, message}`: `page` is the
+page name (`null` for file-level issues), `label` the cell's plain-text
+label (up to 80 characters). Warning rules: `single_page`,
+`orthogonal_edges`, `line_jumps`, `edge_crossing`, `colour_rules`,
+`vertex_overlap`, `edge_through_vertex`.
 
 ---
 

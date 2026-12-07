@@ -27,7 +27,7 @@
 the ability to create, view, and analyze engineering diagrams in
 [draw.io](https://app.diagrams.net). It extends the
 [official draw.io MCP](https://github.com/jgraph/drawio-mcp) (`@drawio/mcp`)
-with 12 tools and **269 drag-and-drop engineering symbols** across RF,
+with 13 tools and **269 drag-and-drop engineering symbols** across RF,
 PCB, EMC, wireless, electrical, and general engineering.
 
 Where the upstream MCP gives you a diagram editor, this one gives you a
@@ -39,7 +39,7 @@ structured JSON input.
 **What it does well:**
 
 - **AI-native via MCP.** First-class [Model Context Protocol](https://modelcontextprotocol.io)
-  server with **12 tools** wired into the draw.io browser app.
+  server with **13 tools** wired into the draw.io browser app.
 - **269 engineering stencils.** RF blocks, amplifiers, filters,
   antennas, PCB stackup vias, EMC test equipment, wireless protocol
   badges, connectors, power ICs. All auto-loaded into the draw.io sidebar.
@@ -118,7 +118,7 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 
 ## Tools
 
-12 MCP tools across 4 categories. Full reference in [`docs/tools.md`](docs/tools.md).
+13 MCP tools across 4 categories. Full reference in [`docs/tools.md`](docs/tools.md).
 
 ### Viewer / editor
 
@@ -143,6 +143,7 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 | Tool                       | Purpose                                                              | Key arguments                |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
 | `read_drawio`              | Parse `.drawio` files (multi-page, compressed) into structured JSON (shapes, edges, styles, plain-text labels) | `file_path`, `page` |
+| `check_drawio`             | Check a diagram against structure rules and opt-in drawing rules (orthogonal edges, line jumps, crossings, colour rules, overlaps); read-only | `file_path` / `content`, `colour_rules`, `geometry` |
 | `export_drawio`            | Render a diagram to PNG / SVG / PDF with the draw.io desktop CLI     | `file_path` or `content`, `format` |
 
 `export_drawio` needs [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases)

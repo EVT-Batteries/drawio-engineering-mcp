@@ -19,9 +19,10 @@ import { readDrawioTool } from "./tools/read-drawio.js";
 import { exportDrawioTool } from "./tools/export-drawio.js";
 import { writeDrawioTool } from "./tools/write-drawio.js";
 import { editDrawioTool } from "./tools/edit-drawio.js";
+import { checkDrawioTool } from "./tools/check-drawio.js";
 
 // All registered tools
-const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, exportDrawioTool, writeDrawioTool, editDrawioTool];
+const allTools = [openXmlTool, openCsvTool, openMermaidTool, openEngineeringTool, createRfBlockDiagramTool, createEmcTestSetupTool, createPcbStackupTool, markupSchematicTool, readDrawioTool, checkDrawioTool, exportDrawioTool, writeDrawioTool, editDrawioTool];
 
 // Build a lookup map: tool name -> tool definition
 const toolMap = new Map(allTools.map((t) => [t.name, t]));
