@@ -1,131 +1,77 @@
 import { readFileSync } from "fs";
-import { XMLParser } from "fast-xml-parser";
+import {
+  loadDocument,
+  selectPages,
+  pageNames,
+  parseModel,
+  cellIndex,
+  layerOf,
+  labelText,
+} from "../core/drawio-file.js";
 
 /**
- * Parse an mxGraphModel XML string into structured shape/edge data.
+ * Structured shapes / edges / layers of one page's cells.
  *
- * @param {string} xml - mxGraphModel XML content
- * @returns {object} Parsed diagram data
+ * @param {object[]} cells - cells from parseModel
+ * @param {object} opts - {include_context}
  */
-function parseMxGraphModel(xml) {
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: "",
-    parseAttributeValue: false,
-    isArray: (name) => name === "mxCell" || name === "mxPoint",
-  });
-
-  const parsed = parser.parse(xml);
-  const root = parsed?.mxGraphModel?.root || parsed?.mxfile?.diagram?.mxGraphModel?.root;
-
-  if (!root) {
-    // Try mxfile format (compressed .drawio files)
-    const mxfile = parsed?.mxfile;
-    if (mxfile?.diagram) {
-      const diagramContent = typeof mxfile.diagram === "string"
-        ? mxfile.diagram
-        : mxfile.diagram?.["#text"];
-      if (diagramContent) {
-        return { raw_content: diagramContent, note: "Diagram content is compressed. Decompress with pako to parse further." };
-      }
-    }
-    throw new Error("Could not find mxGraphModel root in the XML");
-  }
-
-  const cells = Array.isArray(root.mxCell) ? root.mxCell : [root.mxCell].filter(Boolean);
-
+export function describeCells(cells, { include_context = true } = {}) {
+  const index = cellIndex(cells);
   const shapes = [];
   const edges = [];
   const layers = [];
 
-  for (const c of cells) {
-    const id = c.id;
-    const parent = c.parent;
-    const value = c.value || "";
-    const style = c.style || "";
+  const labelOf = (id) => {
+    const c = index.byId.get(id);
+    return c ? labelText(c.value) : undefined;
+  };
 
-    // Skip root cells (id 0 and 1)
-    if (id === "0") continue;
-    if (id === "1" && parent === "0") {
-      layers.push({ id, parent, value: value || "Default Layer" });
+  for (const c of cells) {
+    if (c.unknown || c.id === index.rootId) continue;
+    if (index.layerIds.has(c.id)) {
+      layers.push({
+        id: c.id,
+        parent: c.parent,
+        value: c.value || (layers.length === 0 ? "Default Layer" : `Layer ${c.id}`),
+      });
       continue;
     }
-
-    // Parse geometry. draw.io omits x / y when they are 0, so default them.
-    const geo = c.mxGeometry;
-    const geometry = geo ? {
-      x: geo.x != null ? Number(geo.x) : 0,
-      y: geo.y != null ? Number(geo.y) : 0,
-      width: geo.width != null ? Number(geo.width) : undefined,
-      height: geo.height != null ? Number(geo.height) : undefined,
-      relative: geo.relative === "1",
-    } : undefined;
-
-    // Parse waypoints
-    let points;
-    if (geo?.Array?.mxPoint) {
-      const pts = Array.isArray(geo.Array.mxPoint) ? geo.Array.mxPoint : [geo.Array.mxPoint];
-      points = pts.map(toPoint);
-    }
-
-    // Named points: sourcePoint / targetPoint hold the free end of an edge that
-    // is not attached to a cell; offset shifts a label from its anchor.
-    const named = {};
-    if (geo?.mxPoint) {
-      const pts = Array.isArray(geo.mxPoint) ? geo.mxPoint : [geo.mxPoint];
-      for (const p of pts) {
-        if (p.as) named[p.as] = toPoint(p);
-      }
-    }
-    if (geometry && named.offset) geometry.offset = named.offset;
-
-    // Parse style into key-value pairs
-    const styleProps = {};
-    if (style) {
-      for (const part of style.split(";")) {
-        if (!part) continue;
-        const eqIdx = part.indexOf("=");
-        if (eqIdx > 0) {
-          styleProps[part.slice(0, eqIdx)] = part.slice(eqIdx + 1);
-        } else {
-          styleProps[part] = true;
-        }
+    const base = { id: c.id, parent: c.parent, value: c.value };
+    const text = labelText(c.value);
+    if (text !== c.value) base.text = text;
+    if (c.wrapper) base.properties = c.properties;
+    if (include_context) {
+      const layer = layerOf(c, index);
+      if (layer) base.layer = layer.value || layer.id;
+      if (!index.layerIds.has(c.parent)) {
+        const container = index.byId.get(c.parent);
+        if (container) base.container = labelText(container.value) || container.id;
       }
     }
 
-    if (c.edge === "1") {
-      edges.push({
-        id,
-        parent,
-        value,
-        style: styleProps,
+    if (c.edge) {
+      const edge = {
+        ...base,
+        style: { ...c.styleMap },
         source: c.source,
         target: c.target,
         // Only reported for an end not attached to a cell; draw.io keeps a
         // stale point on attached ends, which it ignores when rendering.
-        source_point: c.source ? undefined : named.sourcePoint,
-        target_point: c.target ? undefined : named.targetPoint,
-        points,
-      });
-    } else if (c.vertex === "1") {
-      shapes.push({
-        id,
-        parent,
-        value,
-        style: styleProps,
-        geometry,
-      });
-    } else if (parent === "0") {
-      layers.push({ id, parent, value: value || `Layer ${id}` });
+        source_point: c.source ? undefined : c.sourcePoint,
+        target_point: c.target ? undefined : c.targetPoint,
+        points: c.points,
+      };
+      if (include_context) {
+        if (c.source) edge.source_label = labelOf(c.source);
+        if (c.target) edge.target_label = labelOf(c.target);
+      }
+      edges.push(edge);
+    } else if (c.vertex) {
+      shapes.push({ ...base, style: { ...c.styleMap }, geometry: c.geometry });
     }
   }
 
   return { shapes, edges, layers };
-}
-
-/** Convert a parsed mxPoint (attributes omitted when 0) to numbers. */
-function toPoint(p) {
-  return { x: p.x != null ? Number(p.x) : 0, y: p.y != null ? Number(p.y) : 0 };
 }
 
 export const readDrawioTool = {
@@ -133,15 +79,25 @@ export const readDrawioTool = {
   description:
     "Reads and parses a .drawio or .xml diagram file, returning structured JSON with all shapes, " +
     "edges, and their properties (labels, positions, styles, connections). " +
+    "Handles multi-page files (all pages, or one with `page`) and compressed pages. " +
+    "`text` gives an HTML label as plain text; `layer` / `container` and an edge's " +
+    "`source_label` / `target_label` give context. " +
     "An edge end not attached to a shape is given as source_point / target_point. " +
+    "`sha256` identifies the file version (pass it to edit_drawio as `base_sha256`). " +
     "Use this to analyze existing diagrams, extract component lists, or understand diagram structure " +
-    "before making modifications. Supports both uncompressed mxGraphModel XML and .drawio file format.",
+    "before making modifications.",
   inputSchema: {
     type: "object",
     properties: {
       file_path: {
         type: "string",
         description: "Absolute path to the .drawio or .xml file to read",
+      },
+      page: {
+        type: ["string", "number"],
+        description:
+          "Page name or 0-based index. Default: all pages (one page is returned flat, " +
+          "several as `pages`).",
       },
       include_style_details: {
         type: "boolean",
@@ -153,6 +109,12 @@ export const readDrawioTool = {
         description:
           "Include position and size for each shape, and waypoints and free end " +
           "points for each edge. Default: true",
+      },
+      include_context: {
+        type: "boolean",
+        description:
+          "Include each cell's layer and container, and the labels of an edge's " +
+          "source and target. Default: true",
       },
     },
     required: ["file_path"],
@@ -167,39 +129,49 @@ export const readDrawioTool = {
   read(args) {
     const {
       file_path,
+      page,
       include_style_details = true,
       include_geometry = true,
+      include_context = true,
     } = args;
 
-    const content = readFileSync(file_path, "utf-8");
-    const result = parseMxGraphModel(content);
+    const doc = loadDocument(readFileSync(file_path, "utf-8"));
+    const selected = selectPages(doc, page);
 
-    // If compressed content, return as-is with the note
-    if (result.raw_content) {
-      return result;
-    }
-
-    // Optionally strip details
-    if (!include_style_details) {
-      for (const s of result.shapes) delete s.style;
-      for (const e of result.edges) delete e.style;
-    }
-    if (!include_geometry) {
-      for (const s of result.shapes) delete s.geometry;
-      for (const e of result.edges) {
-        delete e.points;
-        delete e.source_point;
-        delete e.target_point;
+    const pages = selected.map((p) => {
+      const { cells } = parseModel(p.modelXml);
+      const result = describeCells(cells, { include_context });
+      if (!include_style_details) {
+        for (const s of result.shapes) delete s.style;
+        for (const e of result.edges) delete e.style;
       }
-    }
+      if (!include_geometry) {
+        for (const s of result.shapes) delete s.geometry;
+        for (const e of result.edges) {
+          delete e.points;
+          delete e.source_point;
+          delete e.target_point;
+        }
+      }
+      return {
+        index: p.index,
+        id: p.id,
+        name: p.name,
+        compressed: p.compressed,
+        summary: {
+          shapes: result.shapes.length,
+          edges: result.edges.length,
+          layers: result.layers.length,
+        },
+        ...result,
+      };
+    });
 
-    return {
-      summary: {
-        shapes: result.shapes.length,
-        edges: result.edges.length,
-        layers: result.layers.length,
-      },
-      ...result,
-    };
+    const header = { file_path, sha256: doc.sha256, page_names: pageNames(doc) };
+    if (pages.length === 1) {
+      const { index, id, name, compressed, ...rest } = pages[0];
+      return { ...header, page: { index, id, name, compressed }, ...rest };
+    }
+    return { ...header, pages };
   },
 };

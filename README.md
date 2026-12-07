@@ -141,7 +141,7 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 
 | Tool                       | Purpose                                                              | Key arguments                |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
-| `read_drawio`              | Parse `.drawio` files into structured JSON (shapes, edges, styles)   | `file_path`                  |
+| `read_drawio`              | Parse `.drawio` files (multi-page, compressed) into structured JSON (shapes, edges, styles, plain-text labels) | `file_path`, `page` |
 | `export_drawio`            | Export diagrams to SVG (or PNG with puppeteer)                       | `file_path`, `format`        |
 
 ---

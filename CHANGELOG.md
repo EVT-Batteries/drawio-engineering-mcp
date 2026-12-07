@@ -5,6 +5,26 @@ All notable changes to **drawio-engineering-mcp** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `src/core/drawio-file.js`: shared `.drawio` handling: pages, page
+  (de)compression, cells with their source offsets (so a tool can change one
+  cell and keep every other byte), structural validation, serialization.
+
+### Changed
+- `read_drawio` reads multi-page files (`page`: name or 0-based index;
+  default all pages, returned as `pages`) and compressed pages instead of
+  failing or returning `raw_content`. It reports `sha256` and `page_names`,
+  a plain-text `text` for HTML labels, `<UserObject>` cells with their
+  `properties`, and (option `include_context`) each cell's `layer` /
+  `container` and an edge's `source_label` / `target_label`. Root and layer
+  cells are found by structure, not by the ids `0` / `1`.
+
+### Fixed
+- `read_drawio` reports an edge end that is not attached to a cell as
+  `source_point` / `target_point`, and defaults omitted `x` / `y` to 0.
+
 ## [1.1.0]: 2026-05-13
 
 ### Changed

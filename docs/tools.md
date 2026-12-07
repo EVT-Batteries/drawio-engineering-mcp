@@ -137,19 +137,31 @@ screenshot. The image is placed as a locked background layer in draw.io.
 ## `read_drawio`
 
 Parse a `.drawio` file into structured JSON (shapes, edges, styles).
+Multi-page files and compressed pages are read; cells wrapped in
+`<UserObject>` / `<object>` (custom properties) are included. Root and layer
+cells are found by structure, so any cell ids work.
 
 **Arguments**
 
-| Name        | Type   | Default | Description                          |
-| ----------- | ------ | ------- | ------------------------------------ |
-| `file_path` | string | n/a | Path to `.drawio` file               |
+| Name                    | Type              | Default   | Description                                                            |
+| ----------------------- | ----------------- | --------- | ---------------------------------------------------------------------- |
+| `file_path`             | string            | n/a       | Path to `.drawio` / `.xml` file                                        |
+| `page`                  | string \| number  | all pages | Page name or 0-based index                                             |
+| `include_style_details` | boolean           | `true`    | Parsed style of each shape / edge                                      |
+| `include_geometry`      | boolean           | `true`    | Shape geometry; edge waypoints and free end points                     |
+| `include_context`       | boolean           | `true`    | `layer` / `container` of each cell; `source_label` / `target_label`    |
 
 **Returns**
 
-| Field    | Type         | Description                                          |
-| -------- | ------------ | ---------------------------------------------------- |
-| `shapes` | `Shape[]`    | Each shape with `id`, `style`, `geometry`, `value`   |
-| `edges`  | `Edge[]`     | Each edge with `source`, `target`, `style`           |
+| Field        | Type       | Description                                                                 |
+| ------------ | ---------- | --------------------------------------------------------------------------- |
+| `sha256`     | string     | Hash of the file as read (pass it to editing tools to detect concurrent changes) |
+| `page_names` | string[]   | Names of all pages in the file                                              |
+| `page`       | object     | `{index, id, name, compressed}` when one page is returned                   |
+| `shapes`     | `Shape[]`  | `id`, `parent`, `value` (as stored), `text` (plain text, when it differs), `style`, `geometry`, `properties` (UserObject), `layer`, `container` |
+| `edges`      | `Edge[]`   | `source` / `target` (or `source_point` / `target_point` for a free end), `points`, `style`, `source_label` / `target_label` |
+| `layers`     | `Layer[]`  | Layer cells                                                                 |
+| `pages`      | `Page[]`   | Instead of the fields above when several pages are returned: per page `index`, `name`, `compressed`, `summary`, `shapes`, `edges`, `layers` |
 
 ---
 
