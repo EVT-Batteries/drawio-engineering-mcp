@@ -374,6 +374,7 @@ writing (`DRAWIO_BACKUP_DIR`, default a folder in the system temp directory).
 | `insert_xml` | `xml`: one or more `<mxCell>` / `<UserObject>` elements with ids (bulk insert)                  |
 | `update`     | `id`; any of `value`, `style` (object merges, `null` removes a key; string replaces; `replace_style: true` replaces with the object), `geometry` (merges), `parent`, `source` / `target` (`null` detaches), `source_point` / `target_point` (`null` removes), `points` (`null` removes), `properties` (UserObject cells) |
 | `delete`     | `id`, `cascade_edges?` (delete attached edges), `cascade_children?` (delete child cells). Without them a referenced cell is not deleted. An edge's label cells always go with it. |
+| `rename_page` | `name`: new name of the selected page (only the `<diagram name>` attribute changes; a compressed page stays byte-identical). Refused for an empty name, a name another page has, or a bare `<mxGraphModel>` file. Page links (`data:page/id,...`) use page ids and keep working. |
 
 `value` is plain text: for `html=1` cells it is escaped as HTML (`&`, `<`,
 `>`, newlines as `<br>`) unless `html: true` passes HTML through. Ids of
@@ -381,7 +382,8 @@ added cells are generated when not given; a given id that exists fails.
 
 **Returns** `{ok, written, file_path, backup_path, sha256_before, sha256, page,
 results: [{index, op, status, ids}], added, changed: [{id, before, after}],
-removed, remaining_errors}`. A failed operation returns `ok: false` with the
+removed, remaining_errors}`. After `rename_page`, `page.name` is the new name and
+`page.renamed_from` the old one. A failed operation returns `ok: false` with the
 failing operation's `reason`; nothing is written.
 
 ---

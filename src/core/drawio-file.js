@@ -610,6 +610,26 @@ export function detectIndentUnit(cells, modelXml) {
 }
 
 /**
+ * Set the `name` attribute of `page`'s <diagram> start tag in `text`, keeping
+ * every other byte. `text` may already have edits after the start tag (the
+ * page model), but not before it. Returns the new text.
+ */
+export function renamePageText(text, page, newName) {
+  if (!page.diagram) throw new Error("The file is a bare <mxGraphModel> without pages; there is no page name to change");
+  const start = page.diagram.start;
+  const tag = parseStartTagOnly(text, start);
+  const tagText = text.slice(start, tag.openEnd);
+  const value = encodeAttr(String(newName));
+  const m = /(\sname\s*=\s*)("[^"]*"|'[^']*')/.exec(tagText);
+  if (m) {
+    const at = start + m.index + m[1].length;
+    return spliceText(text, [{ start: at, end: at + m[2].length, text: `"${value}"` }]);
+  }
+  const at = start + "<diagram".length;
+  return spliceText(text, [{ start: at, end: at, text: ` name="${value}"` }]);
+}
+
+/**
  * Put a new model string back into the document text for `page`.
  * Compressed pages are written compressed unless `decompress` is true.
  */

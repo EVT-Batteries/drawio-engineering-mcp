@@ -162,7 +162,7 @@ diagram's structure first and write nothing when it would be broken.
 | Tool                       | Purpose                                                              | Key arguments                |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
 | `write_drawio`             | Write a complete diagram to a new (or, with `overwrite`, existing) file | `file_path`, `content`    |
-| `edit_drawio`              | Add, update or delete cells in place; every other byte of the file is kept | `file_path`, `operations` |
+| `edit_drawio`              | Add, update or delete cells, or rename a page, in place; every other byte of the file is kept | `file_path`, `operations` |
 
 ---
 

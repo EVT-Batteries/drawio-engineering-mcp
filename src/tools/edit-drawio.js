@@ -15,6 +15,7 @@ import {
   spliceText,
   detectIndentUnit,
   replacePageModel,
+  renamePageText,
 } from "../core/drawio-file.js";
 import { writeDiagramFile } from "../core/file-io.js";
 
@@ -470,7 +471,16 @@ class EditSession {
 // Tool
 // ---------------------------------------------------------------------------
 
-const OPS = ["add_vertex", "add_edge", "insert_xml", "update", "delete"];
+const OPS = ["add_vertex", "add_edge", "insert_xml", "update", "delete", "rename_page"];
+
+/** Check a rename_page op against the document; returns the new name. */
+function checkPageName(doc, target, op) {
+  if (typeof op.name !== "string" || !op.name.trim()) throw new Error("rename_page needs a non-empty name");
+  if (!target.diagram) throw new Error("The file is a bare <mxGraphModel> without pages; there is no page name to change");
+  const clash = doc.pages.find((p) => p !== target && p.name === op.name);
+  if (clash) throw new Error(`Page ${clash.index} is already named "${op.name}"; page names must stay unique`);
+  return op.name;
+}
 
 function errKey(e) {
   return `${e.rule}|${e.id}|${e.message}`;
@@ -495,6 +505,7 @@ export function editDiagramText(text, args) {
   const session = new EditSession(target.modelXml);
   const beforeErrors = new Set(validateCells(session.cells, target.modelXml).map(errKey));
   const results = [];
+  let newPageName = null;
   for (let i = 0; i < operations.length; i++) {
     const op = operations[i];
     try {
@@ -504,7 +515,10 @@ export function editDiagramText(text, args) {
       else if (op.op === "add_edge") ids = session.addEdge(op);
       else if (op.op === "insert_xml") ids = session.insertXml(op);
       else if (op.op === "update") ids = session.update(op);
-      else ids = session.delete(op);
+      else if (op.op === "rename_page") {
+        newPageName = checkPageName(doc, target, op);
+        ids = [];
+      } else ids = session.delete(op);
       results.push({ index: i, op: op.op, status: "applied", ids: [].concat(ids) });
     } catch (e) {
       results.push({ index: i, op: op?.op, status: "failed", reason: e.message });
@@ -525,13 +539,25 @@ export function editDiagramText(text, args) {
       results,
     };
   }
-  const newText = replacePageModel(doc, target, newModel, { decompress });
+  // Leave an unchanged model alone (a compressed page would be recompressed).
+  let newText =
+    newModel === target.modelXml && !(decompress && target.compressed)
+      ? doc.text
+      : replacePageModel(doc, target, newModel, { decompress });
+  // The <diagram> start tag comes before the model, so its offsets still hold.
+  if (newPageName !== null && newPageName !== target.name) newText = renamePageText(newText, target, newPageName);
   const changed = [...session.changed.entries()].map(([id, { before }]) => ({ id, before, after: session.snapshot(id) }));
   return {
     ok: true,
     doc,
     newText,
-    page: { index: target.index, name: target.name, compressed: target.compressed && !decompress, was_compressed: target.compressed },
+    page: {
+      index: target.index,
+      name: newPageName ?? target.name,
+      ...(newPageName !== null && newPageName !== target.name ? { renamed_from: target.name } : {}),
+      compressed: target.compressed && !decompress,
+      was_compressed: target.compressed,
+    },
     results,
     added: session.added,
     changed,
@@ -551,7 +577,8 @@ export const editDrawioTool = {
     "update {id, value?, style? (object merges: null removes a key; string replaces; replace_style: true " +
     "replaces with the object), geometry? (merges), parent?, source?/target? (null detaches), " +
     "source_point?/target_point? (null removes), points? (null removes), properties? (UserObject)}; " +
-    "delete {id, cascade_edges?, cascade_children?}. " +
+    "delete {id, cascade_edges?, cascade_children?}; " +
+    "rename_page {name}: renames the selected page (its <diagram name>; page links use page ids and keep working). " +
     "`value` is plain text (escaped as HTML for html=1 cells) unless html: true. Missing parent means the " +
     "first layer. The result is validated: an edit that adds structure errors (dangling references, " +
     "duplicate ids...) writes nothing. The file is backed up before writing. Use check_drawio for " +

@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `edit_drawio`: add, update, delete or bulk-insert cells of an existing
   file in place, keeping every other byte; all-or-nothing, validated, backed
   up, `dry_run`, concurrent-change check (`base_sha256`), multi-page and
-  compressed pages.
+  compressed pages. `rename_page` renames the selected page (only its
+  `<diagram name>` attribute changes; names stay unique).
 - `src/core/drawio-file.js`: shared `.drawio` handling: pages, page
   (de)compression, cells with their source offsets (so a tool can change one
   cell and keep every other byte), structural validation, serialization.

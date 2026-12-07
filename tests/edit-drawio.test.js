@@ -195,6 +195,51 @@ test("multi-page needs page; compressed page stays compressed", () => {
   assert.ok(!loadDocument(read()).pages[1].modelXml.includes("\n"));
 });
 
+test("rename_page: only the name attribute changes", () => {
+  const r = edit([{ op: "rename_page", name: "Power & <HV>" }]);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.page.name, "Power & <HV>");
+  assert.equal(r.page.renamed_from, "Power");
+  assert.equal(read(), FILE.replace('name="Power"', 'name="Power &amp; &lt;HV&gt;"'));
+  assert.equal(loadDocument(read()).pages[0].name, "Power & <HV>");
+});
+
+test("rename_page with cell edits, on a compressed page of a multi-page file", () => {
+  const model = '<mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="a" value="A" vertex="1" parent="1"><mxGeometry width="10" height="10" as="geometry" /></mxCell></root></mxGraphModel>';
+  const compressed = compressPage(model);
+  const multi = `<mxfile><diagram name="One" id="p1">${compressed}</diagram><diagram id="p2">${model}</diagram></mxfile>`;
+  writeFileSync(file, multi, "utf-8");
+
+  // Rename alone leaves the compressed content byte-identical.
+  const r0 = edit([{ op: "rename_page", name: "Top Level" }], { page: "One" });
+  assert.equal(r0.ok, true, JSON.stringify(r0));
+  assert.equal(read(), multi.replace('name="One"', 'name="Top Level"'));
+
+  // A page without a name gets one; cell edits in the same call apply too.
+  const r1 = edit([{ op: "update", id: "a", value: "B" }, { op: "rename_page", name: "CAN" }], { page: 1 });
+  assert.equal(r1.ok, true, JSON.stringify(r1));
+  const doc = loadDocument(read());
+  assert.deepEqual(doc.pages.map((p) => p.name), ["Top Level", "CAN"]);
+  assert.match(doc.pages[1].modelXml, /value="B"/);
+  assert.match(read(), /<diagram name="CAN" id="p2">/);
+
+  // Duplicate and empty names are refused; nothing is written.
+  const before = read();
+  const dup = edit([{ op: "rename_page", name: "CAN" }], { page: 0 });
+  assert.equal(dup.ok, false);
+  assert.match(dup.error, /already named "CAN"/);
+  const empty = edit([{ op: "rename_page", name: " " }], { page: 0 });
+  assert.equal(empty.ok, false);
+  assert.equal(read(), before);
+});
+
+test("rename_page: refused for a bare mxGraphModel file", () => {
+  writeFileSync(file, '<mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" /></root></mxGraphModel>', "utf-8");
+  const r = edit([{ op: "rename_page", name: "X" }]);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /without pages/);
+});
+
 test("UserObject properties: add and update", () => {
   const r = edit([{ op: "add_vertex", id: "u1", value: "K1", properties: { part: "ECK250B" } }]);
   assert.equal(r.ok, true, JSON.stringify(r));

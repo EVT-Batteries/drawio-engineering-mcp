@@ -4,7 +4,7 @@ Live snapshot as of 2026-12-07. Overwrite it in place: delete finished items, do
 
 ## Current State
 
-- Fork `EVT-Batteries/drawio-engineering-mcp`. Read `README.md`, `docs/architecture.md` and `docs/tools.md` first. 13 tools; `node --test tests/*.test.js` passes (78 tests on Node 26, Windows; Node 18 / 20 / 22 not run locally).
+- Fork `EVT-Batteries/drawio-engineering-mcp`. Read `README.md`, `docs/architecture.md` and `docs/tools.md` first. 13 tools; `node --test tests/*.test.js` passes (81 tests on Node 26, Windows; Node 18 / 20 / 22 not run locally).
 - Agents can now change and verify diagrams without a person: `write_drawio` (new file), `edit_drawio` (cells in place, every other byte kept), `check_drawio` (structure + opt-in drawing rules), `export_drawio` (PNG / SVG / PDF through the draw.io desktop CLI), `read_drawio` (multi-page, compressed, plain-text labels, context, `sha256`).
 - Shared code: `src/core/drawio-file.js` (pages, compression, cells with source offsets, structural validation, serialization), `src/core/file-io.js` (sha check, backup, atomic replace), `src/core/geometry.js` (absolute bounds, approximate edge routes, intersections), `src/core/drawio-cli.js` (find and run draw.io desktop).
 - Branches (none pushed, no pull requests yet). Base: `fix/read-drawio-edge-endpoints` (`38a5de7`), itself not merged into `main`.
@@ -15,6 +15,8 @@ Live snapshot as of 2026-12-07. Overwrite it in place: delete finished items, do
   | `feat/drawio-file-core` | base | shared core, `read_drawio` pages / compression / labels / context |
   | `feat/check-drawio` | `feat/drawio-file-core` | `check_drawio`, `src/core/geometry.js` |
   | `feat/write-edit-drawio` | `feat/drawio-file-core` | `write_drawio`, `edit_drawio`, `src/core/file-io.js` |
+
+- `edit_drawio` `rename_page` (2026-12-07): on `dev` (`src/core/drawio-file.js` `renamePageText`, `src/tools/edit-drawio.js`, 3 tests, docs). Move it to `feat/write-edit-drawio` before its pull request.
   | `dev` | base | all of the above merged (doc and tool-count conflicts resolved there); consumers check out `dev` |
 
 ## Next Steps
