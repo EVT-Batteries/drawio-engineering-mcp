@@ -6,7 +6,7 @@ Live snapshot as of 2026-12-01. Overwrite it in place: delete finished items, do
 
 - Fork `EVT-Batteries/drawio-engineering-mcp`, branch `fix/read-drawio-edge-endpoints` at `334c74f` (pushed to `origin`), three commits ahead of `main` (`8599aeb`): the `read_drawio` free edge ends fix (`975675f`, with tests), this handover, and the package-lock name/licence fix. Used as a submodule of `electrical-p100c` (see its [HANDOVER.md](../HANDOVER.md)).
 - Read `README.md`, `docs/architecture.md` and `docs/tools.md` first.
-- The server reads a `.drawio` file (`read_drawio`), opens XML in the draw.io web editor (`open_drawio_*`; the user saves by hand) and exports SVG / PNG (`export_drawio`). Nothing writes a `.drawio` file, and nothing checks a diagram against drawing rules. Agents allowed to change diagrams only through this server therefore turn every change into a request to the user.
+- The server reads a `.drawio` file (`read_drawio`), opens XML in the draw.io web editor (`open_drawio_*`; the user saves by hand) and renders PNG / SVG / PDF through the draw.io desktop CLI (`export_drawio`; `file_path` or `content`). Nothing writes a `.drawio` file, and nothing checks a diagram against drawing rules. Agents allowed to change diagrams only through this server therefore turn every change into a request to the user.
 - `read_drawio` returns `raw_content` for a compressed page and throws "Could not find mxGraphModel root" on a multi-page file (`src/tools/read-drawio.js:29`, `:32`), which is why users split diagrams into one file per page.
 - The tools below are planned, not started. The full design (input sketch, output, test lists) is in `git show 7086a89:HANDOVER.md`.
 

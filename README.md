@@ -49,7 +49,8 @@ structured JSON input.
   templates.
 - yes **Round-trip.** `read_drawio` parses `.drawio` XML into structured
   JSON (shapes, edges, styles) so an agent can analyze an existing
-  diagram. `export_drawio` renders to SVG / PNG.
+  diagram. `export_drawio` renders to PNG / SVG / PDF through the
+  draw.io desktop CLI, so an agent can look at the result.
 - **AGPL-3.0-or-later.** Built on the official draw.io MCP foundation
   (Apache-2.0); this server's engineering extensions are AGPL-3.0-or-later.
 
@@ -142,7 +143,15 @@ color-coded, auto-laid-out diagram annotated with Friis cascade values.
 | Tool                       | Purpose                                                              | Key arguments                |
 | -------------------------- | -------------------------------------------------------------------- | ---------------------------- |
 | `read_drawio`              | Parse `.drawio` files into structured JSON (shapes, edges, styles)   | `file_path`                  |
-| `export_drawio`            | Export diagrams to SVG (or PNG with puppeteer)                       | `file_path`, `format`        |
+| `export_drawio`            | Render a diagram to PNG / SVG / PDF with the draw.io desktop CLI     | `file_path` or `content`, `format` |
+
+`export_drawio` needs [draw.io desktop](https://github.com/jgraph/drawio-desktop/releases)
+for rendered output. It looks for the executable in `DRAWIO_CLI` first, then
+in the standard install locations (Windows `%ProgramFiles%\draw.io\draw.io.exe`
+or `%LOCALAPPDATA%\Programs\draw.io\draw.io.exe`, macOS
+`/Applications/draw.io.app`, Linux `drawio` on `PATH`, `/opt/drawio`, snap).
+Without it, SVG falls back to an unrendered placeholder (`rendered: false`)
+and PNG to `puppeteer-core` if installed. See [docs/tools.md](docs/tools.md#export_drawio).
 
 ---
 
